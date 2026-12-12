@@ -1,0 +1,26 @@
+{
+  "name": "booking-desk",
+  "version": "1.0.0",
+  "private": true,
+  "author": "Rubén Tercero",
+  "license": "MIT",
+  "homepage": "https://rubenta03.github.io/portfolio/booking-desk/",
+  "repository": { "type": "git", "url": "https://github.com/RubenTA03/booking-desk.git" },
+  "description": "Office room and equipment booking app with user accounts (Express + SQLite + React).",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node server/src/index.js",
+    "dev:server": "node --watch server/src/index.js",
+    "migrate": "node server/src/migrate-cli.js",
+    "seed": "node server/src/seed-cli.js",
+    "test": "node --test \"test/*.test.js\"",
+    "build": "npm --prefix client run build",
+    "build:demo": "npm --prefix client run build:demo",
+    "install:client": "npm --prefix client install"
+  },
+  "dependencies": {
+    "better-sqlite3": "^11.7.0",
+    "express": "^4.21.2"
+  }
+}
