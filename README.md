@@ -150,7 +150,8 @@ What is in place:
   hashes are never returned by the API or written to the audit log (tested).
 - **Login:** the same error for "unknown email", "wrong password" and "deactivated account", and a dummy
   hash is checked for unknown emails so timing does not reveal them. Rate limit: 5 failures per IP+email
-  and 30 per IP in 15 minutes. Registration: 10 attempts per IP per hour. The limiters drop expired
+  and 30 per IP in 15 minutes. Registration: 10 attempts per IP per hour. Changing the password: 5 wrong
+  guesses of the current one per account in 15 minutes. The limiters drop expired
   entries, so many different IPs cannot make them grow without limit.
 - **Sessions:** a random 256-bit token in an `HttpOnly`, `SameSite=Strict` cookie (`Secure` in
   production or behind HTTPS), expiring after 7 days. The database stores only its SHA-256 hash, so

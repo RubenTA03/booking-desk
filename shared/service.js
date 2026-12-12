@@ -302,7 +302,11 @@ export function createService({ repo, now = () => new Date() }) {
     const resource = getResource(actor, query.resourceId);
     const range = dateRange(query, { defaultFrom: today(), defaultTo: today(), maxDays: 42 });
     const list = repo.queryBookings({ resourceId: resource.id, status: 'confirmed', from: range.fromLocal, to: range.toLocal });
-    return decorate(list).map((b) => ({ ...b, mine: b.userId === actor.id }));
+    // The calendar needs to show who holds a slot, but the notes are private: only the owner and admins get them.
+    return decorate(list).map((b) => {
+      const mine = b.userId === actor.id;
+      return { ...b, notes: mine || actor.role === 'admin' ? b.notes : '', mine };
+    });
   }
 
   function myBookings(actor, query = {}) {

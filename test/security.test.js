@@ -327,3 +327,39 @@ describe('review fixes (regressions)', () => {
     assert.ok(signup.size <= 60, `signup limiter kept ${signup.size} keys`);
   });
 });
+
+describe('fixes from the security review', () => {
+  test('the calendar hides the notes of other members, but not from the owner or an admin', async () => {
+    const owner = await t.login(MEMBER);
+    const other = await t.login(MEMBER2);
+    const admin = await t.login(ADMIN);
+    const made = await owner.post('/api/bookings', { ...slot(t.resources.Atlas, '10:00', '11:00'), notes: 'Private salary review' });
+    assert.equal(made.status, 201);
+    const url = `/api/bookings?resourceId=${t.resources.Atlas}&from=${TUESDAY}&to=${TUESDAY}`;
+    const seenByOther = (await other.get(url)).body.items[0];
+    assert.equal(seenByOther.notes, '');
+    assert.equal(seenByOther.mine, false);
+    assert.ok(seenByOther.userName, 'the calendar still says who holds the slot');
+    assert.equal((await owner.get(url)).body.items[0].notes, 'Private salary review');
+    assert.equal((await admin.get(url)).body.items[0].notes, 'Private salary review');
+  });
+
+  test('guessing the current password is rate limited, even with requests in parallel', async () => {
+    const c = t.client();
+    await c.post('/api/auth/register', { name: 'Guess Test', email: 'guess@example.com', password: 'Secret12345' });
+    const burst = await Promise.all(Array.from({ length: 12 }, (_, i) => c.post('/api/auth/me/password', { currentPassword: `Guess${i}xx1`, newPassword: 'Another12345' })));
+    const statuses = burst.map((r) => r.status);
+    assert.equal(statuses.filter((s) => s === 400).length, 5);
+    assert.equal(statuses.filter((s) => s === 429).length, 7);
+    // Blocked now even with the right password, until the window ends.
+    assert.equal((await c.post('/api/auth/me/password', { currentPassword: 'Secret12345', newPassword: 'Another12345' })).status, 429);
+  });
+
+  test('a correct password change resets the counter', async () => {
+    const c = t.client();
+    await c.post('/api/auth/register', { name: 'Reset Test', email: 'reset@example.com', password: 'Secret12345' });
+    for (let i = 0; i < 4; i += 1) await c.post('/api/auth/me/password', { currentPassword: 'Wrong12345', newPassword: 'Another12345' });
+    assert.equal((await c.post('/api/auth/me/password', { currentPassword: 'Secret12345', newPassword: 'Another12345' })).status, 200);
+    for (let i = 0; i < 4; i += 1) assert.equal((await c.post('/api/auth/me/password', { currentPassword: 'Wrong12345', newPassword: 'Third12345' })).status, 400);
+  });
+});

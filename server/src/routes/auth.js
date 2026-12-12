@@ -86,7 +86,17 @@ export function authRouter({ db, service, limiter, registerLimiter, config }) {
 
   router.post('/me/password', handle(async (req, res) => {
     const values = service.validatePasswordChange(req.user, req.body);
+    // Guessing the current password with a stolen session is limited like the login (5 tries in 15 minutes).
+    // The attempt is counted before the slow hash check, so requests sent in parallel cannot slip past the limit.
+    const key = `password:${req.user.id}`;
+    const wait = limiter.check(key, 'change');
+    if (wait > 0) {
+      res.set('Retry-After', String(wait));
+      throw new ServiceError(429, 'RATE_LIMITED', 'Too many failed attempts. Try again later.', { retryAfterSeconds: wait });
+    }
+    limiter.fail(key, 'change');
     const ok = await verifyPassword(values.currentPassword, req.user.passwordHash);
+    if (ok) limiter.success(key, 'change');
     if (!ok) throw new ServiceError(400, 'VALIDATION_ERROR', 'The current password is incorrect.', { fields: { currentPassword: 'WRONG_PASSWORD' } });
     service.setPasswordHash(req.user, await hashPassword(values.newPassword));
     // Log out every device that was using the old password, this one included, and give this browser
